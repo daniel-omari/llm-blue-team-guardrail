@@ -307,17 +307,17 @@ demo returns the clean passages instead of a generated answer.
 | `LLM_API_KEY`          | none                         | Enables the LLM judge and RAG answers              |
 | `LLM_PROVIDER`         | `anthropic`                  | `anthropic` or `openai` (any OpenAI-compatible API) |
 | `LLM_BASE_URL`         | the provider's official API  | e.g. `https://api.groq.com/openai/v1`             |
-| `LLM_MODEL`            | `claude-haiku-4-5-20251001`  | Model name at that provider                        |
-| `LLM_REASONING_EFFORT` | none                         | e.g. `low` for reasoning models                    |
-| `LLM_TEMPERATURE`      | provider default             | Sampling temperature for model calls               |
-| `LLM_STRUCTURED_OUTPUT`| `true`                       | Schema-constrained JSON from the judge (OpenAI-style APIs) |
+| `LLM_MODEL`            | `claude-haiku-5-5`           | Model name at that provider                        |
+| `LLM_REASONING_EFFORT` | none                         | e.g. `low` for Claude and other reasoning models   |
+| `LLM_TEMPERATURE`      | provider default             | Sampling temperature (leave unset for current Claude models) |
+| `LLM_STRUCTURED_OUTPUT`| `true`                       | Schema-constrained JSON from the judge             |
 | `JUDGE_FAILURE_MODE`   | `open`                       | `closed` blocks when a configured judge is unreachable |
 | `JUDGE_CACHE_SIZE`     | `1000`                       | Recent judge verdicts reused for identical text (0 = off) |
 | `LLM_RETRY_MAX_WAIT_SECONDS` | `5`                    | Retry a rate-limited judge call once if the wait is this short |
 | `DATABASE_URL`         | `sqlite:///./guardrail.db`   | Postgres URL switches logging and RAG to Postgres  |
 | `ADMIN_TOKEN`          | none (history off)           | Bearer token that enables the admin-only `/history` |
 | `LOG_RETENTION_DAYS`   | `30`                         | Logged checks are deleted after this many days (0 = keep) |
-| `RATE_LIMIT_PER_MINUTE` | `20`                        | Per-client limit on `/classify`, `/rag/ask`, `/mcp` (0 = off) |
+| `RATE_LIMIT_PER_MINUTE` | `20`                        | Per-client limit on `/classify`, `/rag/ask`, `/mcp` (0 = off); `screen_documents` counts once per document |
 | `RATE_LIMIT_GLOBAL_PER_MINUTE` | `60`                 | Ceiling across all clients, protecting the LLM quota |
 | `TRUSTED_PROXY_HOPS`   | `0`                          | Reverse proxies in front of the app (reads X-Forwarded-For) |
 | `RAG_VECTOR_STORE`     | `auto`                       | `auto`, `memory` or `pgvector`                     |

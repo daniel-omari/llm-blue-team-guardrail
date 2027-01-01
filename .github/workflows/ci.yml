@@ -40,8 +40,10 @@ jobs:
       - name: Security scan (Bandit, SAST)
         run: bandit -r app -q
       # Audits every installed package and fails the build on any known vulnerability.
+      # CVE-2026-137940 (a crash in Pillow's ImageMath) has no fixed release yet. Pillow is
+      # only here because fastembed needs it, and this service never opens an image.
       - name: Dependency audit (pip-audit, SCA)
-        run: pip-audit
+        run: pip-audit --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-latest
