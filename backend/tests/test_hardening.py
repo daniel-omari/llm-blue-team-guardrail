@@ -79,7 +79,11 @@ async def test_the_judge_sees_decoded_hidden_content(fake_llm):
 
 @pytest.fixture
 def limits(monkeypatch):
-    ratelimit.limiter.reset()
+    def reset():
+        ratelimit.limiter.reset()
+        ratelimit.global_limiter.reset()
+
+    reset()
 
     def set_limits(per_client=0, overall=0, hops=0):
         monkeypatch.setattr(settings, "rate_limit_per_minute", per_client)
@@ -87,7 +91,7 @@ def limits(monkeypatch):
         monkeypatch.setattr(settings, "trusted_proxy_hops", hops)
 
     yield set_limits
-    ratelimit.limiter.reset()
+    reset()
 
 
 def screen(headers=None):
@@ -130,6 +134,51 @@ def test_sliding_window_frees_up_after_a_minute():
     assert window.hit("a", 1, now=0.0) == 0
     assert window.hit("a", 1, now=30.0) == pytest.approx(30.0)
     assert window.hit("a", 1, now=60.5) == 0
+
+
+def test_screening_many_documents_costs_as_many_requests(limits, mcp_http):
+    limits(per_client=20)
+
+    def documents(n):
+        return mcp_http.post("/mcp", headers={"accept": "application/json"}, json={
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "screen_documents", "arguments": {"documents": ["hello"] * n}},
+        })
+
+    first = documents(15)
+    assert first.status_code == 200
+    assert len(first.json()["result"]["structuredContent"]["results"]) == 15   # body intact
+    assert documents(6).status_code == 429
+    assert documents(5).status_code == 200
+
+
+def test_an_oversized_mcp_body_is_refused(limits):
+    limits(per_client=20)
+    assert client.post("/mcp", content=b"x" * (ratelimit.MAX_MCP_BODY + 1)).status_code == 413
+
+
+@pytest.mark.parametrize("body, cost", [
+    (b"not json", 1), (b"null", 1), (b"[]", 1), (b'{"params": []}', 1),
+    (b'{"params": {"arguments": {"documents": ["a", "b", "c"]}}}', 3),
+    (b'[{"params": {"arguments": {"documents": ["a", "b"]}}}, {"method": "ping"}]', 3),
+])
+def test_mcp_cost(body, cost):
+    assert ratelimit.mcp_cost(body) == cost
+
+
+def test_a_flood_of_addresses_cannot_reset_the_global_limit(limits, monkeypatch):
+    monkeypatch.setattr(ratelimit, "MAX_TRACKED_CLIENTS", 3)
+    limits(per_client=5, overall=6, hops=1)
+    codes = [screen({"x-forwarded-for": f"203.0.113.{i}"}).status_code for i in range(10)]
+    assert codes == [200] * 6 + [429] * 4
+
+
+def test_a_weighted_hit_waits_for_enough_room():
+    window = ratelimit.SlidingWindow(window=60)
+    assert window.hit("a", 5, now=0.0, cost=2) == 0
+    assert window.hit("a", 5, now=10.0, cost=2) == 0
+    assert window.hit("a", 5, now=20.0, cost=2) == pytest.approx(40.0)    # when the first two go
+    assert window.hit("a", 5, now=20.0, cost=99) == pytest.approx(50.0)   # when all have gone
 
 
 # --- Security headers --------------------------------------------------------

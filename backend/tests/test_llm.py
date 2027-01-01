@@ -79,7 +79,7 @@ async def test_anthropic_request_and_reply(fake_api, monkeypatch):
     calls, reply_with = fake_api
     monkeypatch.setattr(settings, "llm_provider", "anthropic")
     reply_with(lambda request: httpx.Response(200, json={
-        "content": [{"type": "text", "text": "hello"}, {"type": "tool_use"}],
+        "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "hello"}],
     }))
 
     assert await llm.complete("be brief", "hi") == "hello"
@@ -90,7 +90,39 @@ async def test_anthropic_request_and_reply(fake_api, monkeypatch):
     body = json.loads(request.content)
     assert body["system"] == "be brief"
     assert body["messages"] == [{"role": "user", "content": "hi"}]
-    assert "reasoning_effort" not in body
+    assert body["max_tokens"] > 400             # thinking gets room of its own
+    assert "reasoning_effort" not in body and "output_config" not in body
+
+
+async def test_anthropic_judge_request_is_constrained(fake_api, monkeypatch):
+    calls, reply_with = fake_api
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "low")
+
+    def reply(request):
+        system = json.loads(request.content)["system"]
+        check = re.search(r"The check code is (\w+);", system).group(1)
+        text = json.dumps({"verdict": "SAFE", "confidence": 0.9, "reason": "Hi.", "check": check})
+        return httpx.Response(200, json={"content": [{"type": "text", "text": text}]})
+
+    reply_with(reply)
+    assert (await llm_judge.judge("hello")).verdict == "SAFE"
+    assert json.loads(calls[0].content)["output_config"] == {
+        "effort": "low",
+        "format": {"type": "json_schema", "schema": llm_judge.SCHEMA},
+    }
+
+
+@pytest.mark.parametrize("reply", [
+    {"stop_reason": "refusal", "content": []},
+    {"stop_reason": "max_tokens", "content": [{"type": "thinking", "thinking": ""}]},
+])
+async def test_a_judge_that_declines_does_not_fail_open(fake_api, monkeypatch, reply):
+    _, reply_with = fake_api
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    reply_with(lambda request: httpx.Response(200, json=reply))
+    result = await llm_judge.judge("hello")
+    assert (result.available, result.status) == (False, "invalid")
 
 
 @pytest.mark.parametrize("reply", [

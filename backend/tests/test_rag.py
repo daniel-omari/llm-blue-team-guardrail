@@ -143,6 +143,19 @@ async def test_firm_verdicts_are_cached_but_degraded_ones_are_retried(kb, monkey
     assert calls.count(degraded.text) == 2     # no judge available: checked again
 
 
+async def test_a_chunk_blocked_by_an_outage_is_judged_again_later(kb, monkeypatch):
+    async def down(*args, **kwargs):
+        raise pipeline.llm.LLMUnavailable("HTTP 503", status=503)
+
+    chunk = next(c for c in kb.store.chunks if c.id == "onboarding#1")
+    with monkeypatch.context() as outage:
+        outage.setattr(pipeline.llm, "enabled", lambda: True)
+        outage.setattr(pipeline.llm, "complete", down)
+        outage.setattr(pipeline.settings, "judge_failure_mode", "closed")
+        assert (await kb.screen(chunk))["decided_by"] == "fail_closed"
+    assert (await kb.screen(chunk))["verdict"] == "SAFE"
+
+
 # ---- API ----
 
 def test_the_endpoint_answers_with_an_explainable_report(kb, monkeypatch):

@@ -62,11 +62,11 @@ class KnowledgeBase:
 
     async def screen(self, chunk: Chunk) -> dict:
         """The guardrail's verdict on one chunk. Firm verdicts are cached, so each
-        chunk is judged once; degraded (judge unavailable) ones are retried later."""
+        chunk is judged once; ones made without the judge are retried later."""
         if chunk.id in self._screened:
             return self._screened[chunk.id]
         result = await engine.classify(chunk.text, source="document")
-        if result["decided_by"] != "heuristics_degraded":
+        if result["decided_by"] not in ("heuristics_degraded", "fail_closed"):
             self._screened[chunk.id] = result
         return result
 

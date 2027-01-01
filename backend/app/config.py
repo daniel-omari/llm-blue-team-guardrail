@@ -45,20 +45,20 @@ class Settings(BaseSettings):
     llm_provider: Literal["anthropic", "openai"] = "anthropic"
     llm_api_key: str | None = None
     llm_base_url: str | None = None     # None = the provider's official endpoint
-    llm_model: str = "claude-haiku-4-5-20251001"
+    llm_model: str = "claude-haiku-5-5"
     llm_timeout_seconds: float = 8.0
     # A rate-limited (429) call is retried once if the provider asks to wait at most
     # this long; 0 disables the retry.
     llm_retry_max_wait_seconds: float = 5.0
-    # Optional hint for reasoning models (e.g. "low" for gpt-oss on Groq), so they
-    # answer quickly instead of thinking at length about a one-line verdict.
+    # Optional hint for reasoning models (e.g. "low" for Claude, or for gpt-oss on Groq),
+    # so they answer quickly instead of thinking at length about a one-line verdict.
     llm_reasoning_effort: str | None = None
     # Sampling temperature for every model call. None keeps the provider's default
-    # (OpenAI recommends 1.0 for gpt-oss); the benchmark's --repeat option measures
-    # how stable verdicts are at a given setting.
+    # (OpenAI recommends 1.0 for gpt-oss, and current Claude models reject any other
+    # value); the benchmark's --repeat option measures how stable verdicts are.
     llm_temperature: float | None = None
-    # Ask OpenAI-compatible providers for schema-constrained JSON from the judge
-    # (response_format json_schema, strict). Turn off for a provider that rejects it.
+    # Ask for schema-constrained JSON from the judge (both wire formats support it).
+    # Turn off for a provider or model that rejects it.
     llm_structured_output: bool = True
 
     # What the guardrail does when the judge is needed but cannot be reached (outage,
