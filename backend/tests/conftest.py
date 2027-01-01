@@ -32,6 +32,17 @@ import pytest  # noqa: E402
 from app import llm  # noqa: E402
 
 
+@pytest.fixture(scope="session")
+def mcp_http():
+    """The API with its MCP session manager running, which can only start once per process."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as client:
+        yield client
+
+
 @pytest.fixture
 def fake_llm(monkeypatch):
     """A fake model: as the judge it flags text that addresses "AI assistant"; as the

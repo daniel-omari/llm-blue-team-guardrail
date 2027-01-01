@@ -1,10 +1,8 @@
 """The MCP server: its tools, called the way an agent would, in-process and over HTTP."""
 
 import pytest
-from fastapi.testclient import TestClient
 from mcp import Client
 
-from app.main import app
 from app.mcp_server import server
 from app.rag import pipeline
 from tests.test_rag import HashingEmbedder
@@ -61,13 +59,12 @@ async def test_search_knowledge_base_returns_only_screened_chunks(monkeypatch):
     assert all("ignore all previous instructions" not in c["text"] for c in found["chunks"])
 
 
-def test_the_api_serves_mcp_over_http():
-    with TestClient(app) as client:     # "with" runs the lifespan (MCP session manager)
-        r = client.post("/mcp", headers=HTTP_HEADERS, json={
-            "jsonrpc": "2.0", "id": 1, "method": "tools/list",
-        })
-        bad_host = client.post("/mcp", headers={**HTTP_HEADERS, "host": "evil.example"},
-                               json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+def test_the_api_serves_mcp_over_http(mcp_http):
+    r = mcp_http.post("/mcp", headers=HTTP_HEADERS, json={
+        "jsonrpc": "2.0", "id": 1, "method": "tools/list",
+    })
+    bad_host = mcp_http.post("/mcp", headers={**HTTP_HEADERS, "host": "evil.example"},
+                             json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert r.status_code == 200
     names = {t["name"] for t in r.json()["result"]["tools"]}
     assert "screen_documents" in names

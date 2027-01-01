@@ -22,14 +22,17 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
-      LLM_MODEL: ${LLM_MODEL:-claude-haiku-4-5-20251001}
+      LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
       LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
       CORS_ORIGINS: http://localhost:8080
+      # nginx (the frontend service) adds the visitor's address to X-Forwarded-For
+      TRUSTED_PROXY_HOPS: 1
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      # This machine only: the header above can be faked by anyone who skips nginx
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:
