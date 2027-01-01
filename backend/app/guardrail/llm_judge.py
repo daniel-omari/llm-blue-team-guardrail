@@ -183,10 +183,11 @@ async def _ask(text: str, source: str) -> JudgeResult:
         reply = await llm.complete(system_prompt(source, check), wrap(text, nonce),
                                    max_tokens=400, json_schema=SCHEMA)
     except llm.LLMUnavailable as exc:
-        if exc.status == 400:
+        if exc.rejected:
             # The provider rejected this particular call, e.g. Groq's strict mode could
-            # not produce schema-valid output for this text. That depends on the input,
-            # so an attacker could aim for it: never treat it like an outage.
+            # not produce schema-valid output for this text, or Claude declined it. That
+            # depends on the input, so an attacker could aim for it: never treat it like
+            # an outage.
             return _skipped(f"Judge could not produce a valid verdict ({exc}).", "invalid")
         return _skipped(f"LLM judge unavailable ({exc}).", "unavailable")
     try:

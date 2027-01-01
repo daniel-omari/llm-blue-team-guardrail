@@ -75,8 +75,8 @@ async def classify(text: str, source: Source = "prompt") -> dict:
     started = time.perf_counter()
 
     hits = heuristics.scan(text)
-    hit_categories = {h.category for h in hits}
-    heuristic_block = bool(hit_categories & _BLOCK_ON_SIGHT[source])
+    blocking = [h for h in hits if h.category in _BLOCK_ON_SIGHT[source]]
+    heuristic_block = bool(blocking)
 
     layers: list[dict] = [
         {
@@ -90,7 +90,7 @@ async def classify(text: str, source: Source = "prompt") -> dict:
     if heuristic_block:
         verdict = "UNSAFE"
         confidence = 0.95
-        reason = hits[0].reason
+        reason = blocking[0].reason
         decided_by = "heuristics"
         layers.append({"name": "llm_judge", "ran": False, "verdict": "SKIPPED",
                         "reason": f"Heuristic layer already blocked the {source}."})

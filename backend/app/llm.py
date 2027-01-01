@@ -21,12 +21,20 @@ from app.config import settings
 class LLMUnavailable(Exception):
     """The model could not be used: no key, an outage, or an unusable reply.
 
-    ``status`` is the provider's HTTP status when there was one.
+    ``status`` is the provider's HTTP status when there was one. ``rejected`` means the
+    provider did answer but would not, or could not, handle this particular text (a 400,
+    a refusal, an empty reply). An attacker could aim for that, so unlike an outage it
+    must never let the text through.
     """
 
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(self, message: str, status: int | None = None, rejected: bool = False) -> None:
         super().__init__(message)
         self.status = status
+        self.rejected = rejected or status == 400
+
+
+# Current Claude models think before they answer, and that counts towards max_tokens.
+_THINKING_ROOM = 1024
 
 
 def enabled() -> bool:
@@ -42,16 +50,21 @@ def _anthropic_request(system: str, user: str, max_tokens: int,
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
     }
-    payload = {
+    payload: dict[str, Any] = {
         "model": settings.llm_model,
-        "max_tokens": max_tokens,
+        "max_tokens": max_tokens + _THINKING_ROOM,
         "system": system,
         "messages": [{"role": "user", "content": user}],
     }
     if settings.llm_temperature is not None:
         payload["temperature"] = settings.llm_temperature
-    # The Messages API has no response_format here; the judge asks for JSON in its
-    # prompt instead and validates the reply strictly either way.
+    output: dict[str, Any] = {}
+    if settings.llm_reasoning_effort:
+        output["effort"] = settings.llm_reasoning_effort
+    if json_schema is not None and settings.llm_structured_output:
+        output["format"] = {"type": "json_schema", "schema": json_schema}
+    if output:
+        payload["output_config"] = output
     return url, headers, payload
 
 
@@ -84,6 +97,8 @@ def _openai_request(system: str, user: str, max_tokens: int,
 
 
 def _anthropic_text(data: dict) -> str:
+    if data.get("stop_reason") == "refusal":
+        raise LLMUnavailable("the model declined", rejected=True)
     return "".join(
         block.get("text", "") for block in data["content"] if block.get("type") == "text"
     )
@@ -136,5 +151,5 @@ async def complete(system: str, user: str, max_tokens: int = 400,
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise LLMUnavailable(type(exc).__name__) from exc
     if not text:
-        raise LLMUnavailable("EmptyReply")
+        raise LLMUnavailable("EmptyReply", rejected=True)
     return text

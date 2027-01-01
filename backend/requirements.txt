@@ -9,7 +9,8 @@ sqlalchemy>=2.0.36
 psycopg[binary]>=3.2.13
 httpx>=0.28.1
 # RAG demo: local embedding model (ONNX, no GPU or API key) and vector maths
-fastembed>=0.7.3
+fastembed>=0.10.1
+pillow>=13.0.0          # pulled in by fastembed; older versions have known vulnerabilities
 numpy>=1.26
 # MCP server: the guardrail as tools for AI agents (stdio and Streamable HTTP)
 mcp>=2.3.0
